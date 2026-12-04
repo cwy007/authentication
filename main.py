@@ -173,9 +173,6 @@ def read_dashboard():
     return {"message": f"Welcome to your dashboard"}
 
 
-app.include_router(user_router)
-
-
 @app.post("/password-reset/request", status_code=status.HTTP_200_OK)
 def request_password_reset(session: SessionDep, payload: PasswordResetRequest):
     user = session.exec(select(User).where(User.email == payload.email)).first()
@@ -223,3 +220,34 @@ def confirm_password_reset(session: SessionDep, payload: PasswordResetConfirm):
     session.commit()
 
     return {"message": "Password has been reset successfully."}
+
+
+admin_router = APIRouter(
+    prefix="/admin", tags=["admin"], dependencies=[Depends(RoleRequired("admin"))]
+)
+
+
+@admin_router.get(
+    "/users", status_code=status.HTTP_200_OK, response_model=list[UserResponse]
+)
+def get_all_users(session: SessionDep):
+    return session.exec(select(User)).all()
+
+
+@admin_router.delete(
+    "/users/{user_id}", status_code=status.HTTP_200_OK, response_model=UserResponse
+)
+def delete_user(session: SessionDep, user_id: int):
+    user = session.exec(select(User).where(User.id == user_id)).first()
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found",
+        )
+    session.delete(user)
+    session.commit()
+    return user
+
+
+app.include_router(user_router)
+app.include_router(admin_router)
