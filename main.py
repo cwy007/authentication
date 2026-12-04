@@ -26,7 +26,14 @@ from security import (
     verify_password,
 )
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
+oauth2_scheme = OAuth2PasswordBearer(
+    tokenUrl="token",
+    scopes={
+        "read:users": "Read users",
+        "write:users": "Write users",
+        "delete:users": "Delete users",
+    },
+)
 
 
 @asynccontextmanager
@@ -110,9 +117,10 @@ def login(
     if not verify_password(form_data.password, user.hashed_password):
         raise credential_exception
 
+    data = {"sub": user.email, "scopes": form_data.scopes}
     return {
-        "access_token": create_access_token({"sub": user.email}),
-        "refresh_token": create_refresh_token({"sub": user.email}),
+        "access_token": create_access_token(data),
+        "refresh_token": create_refresh_token(data),
         "token_type": "bearer",
     }
 
